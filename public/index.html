@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Phone Store</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/styles.css" rel="stylesheet" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Phone Store</h1>
+    <a class="link" href="/admin.html">Админ-панель →</a>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <h2>Демо‑заказ</h2>
+      <p>Нажми, чтобы отправить заказ и проверить Telegram + Push.</p>
+      <button onclick="createOrder()">Оформить заказ</button>
+    </section>
+  </main>
+
+  <script>
+    // Регистрация Service Worker + подписка на Push
+    async function registerPush() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") return;
+
+      // Вставь реальный VAPID public key (Base64 URL-safe)
+      const vapidPublicKey = "PASTE_PUBLIC_KEY_HERE";
+      const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
+
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey
+      });
+
+      await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sub)
+      });
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+      return outputArray;
+    }
+
+    async function createOrder() {
+      await fetch("/api/invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          buyer: { name: "Никита", email: "you@example.com" },
+          total: 199.99,
+          currency: "EUR"
+        })
+      });
+      alert("Заказ отправлен. Проверь Telegram и Push‑уведомления.");
+    }
+
+    // Запрос разрешений и подписка при загрузке
+    registerPush().catch(console.error);
+  </script>
+</body>
+</html>

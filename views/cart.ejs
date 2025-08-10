@@ -1,0 +1,20 @@
+<% layout('layout', { title: 'Корзина', cartCount }) %>
+<h1>Корзина</h1>
+<% if (items.length === 0) { %>
+  <p>Корзина пуста</p>
+<% } else { %>
+  <ul class="cart-list">
+    <% items.forEach(i => { %>
+      <li><%= i.product.title %> — <%= i.qty %> × <%= i.product.price %>€</li>
+    <% }) %>
+  </ul>
+  <p><strong>Итого: <%= total %>€</strong></p>
+
+  <h2>Оформление заказа</h2>
+  <form method="post" action="/order" class="checkout-form">
+    <input name="name" placeholder="Имя" required />
+    <input name="email" type="email" placeholder="Email" required />
+    <textarea name="address" placeholder="Адрес доставки" required></textarea>
+    <button class="btn primary" type="submit">Оформить</button>
+  </form>
+<% } %>

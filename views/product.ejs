@@ -1,0 +1,18 @@
+<% layout('layout', { title: product.title, categories, activeCategory, q, cartCount }) %>
+<section class="product">
+  <img class="product-img" src="<%= product.image %>" alt="<%= product.title %>" />
+  <div class="product-info">
+    <h1><%= product.title %></h1>
+    <p class="price"><%= product.currency %><%= product.price %></p>
+    <p>⭐ <%= product.rating %></p>
+    <ul class="specs">
+      <% Object.entries(product.specs).forEach(([k,v]) => { %>
+        <li><b><%= k %>:</b> <%= v %></li>
+      <% }) %>
+    </ul>
+    <div class="actions">
+      <button class="btn primary btn-add" data-id="<%= product.id %>">В корзину</button>
+      <button class="btn success btn-buy" data-id="<%= product.id %>">Купить</button>
+    </div>
+  </div>
+</section>

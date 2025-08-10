@@ -1,0 +1,26 @@
+<article class="card" data-id="<%= p.id %>">
+  <a href="/product/<%= p.id %>" class="thumb">
+    <img src="<%= p.image %>" alt="<%= p.title %>" />
+    <% if (!p.inStock) { %><span class="badge badge-out">Нет в наличии</span><% } %>
+  </a>
+  <div class="card-body">
+    <h3 class="title"><a href="/product/<%= p.id %>"><%= p.title %></a></h3>
+    <div class="meta">
+      <span class="price"><%= p.currency %><%= p.price %></span>
+      <span class="rating">⭐ <%= p.rating %></span>
+    </div>
+    <ul class="specs">
+      <li><b>RAM:</b> <%= p.specs.ram %></li>
+      <li><b>Память:</b> <%= p.specs.storage %></li>
+      <li><b>Цвет:</b> <%= p.specs.color %></li>
+      <li><b>Экран:</b> <%= p.specs.screen %></li>
+    </ul>
+    <div class="actions">
+      <button class="btn primary btn-add" data-id="<%= p.id %>" <%= p.inStock ? '' : 'disabled' %>>В корзину</button>
+      <button class="btn success btn-buy" data-id="<%= p.id %>" <%= p.inStock ? '' : 'disabled' %>>Купить</button>
+      <button class="btn ghost btn-fav" data-id="<%= p.id %>">❤</button>
+      <button class="btn ghost btn-compare" data-id="<%= p.id %>">⇄</button>
+      <a class="btn link" href="/product/<%= p.id %>">Подробнее</a>
+    </div>
+  </div>
+</article>

@@ -1,0 +1,39 @@
+<h1>Каталог телефонов</h1>
+
+<form method="get">
+  <input name="q" placeholder="Поиск..." value="<%= q %>">
+  <select name="category">
+    <option value="">Все категории</option>
+    <% categories.forEach(cat => { %>
+      <option value="<%= cat %>" <%= cat === activeCategory ? "selected" : "" %>><%= cat %></option>
+    <% }) %>
+  </select>
+  <select name="sort">
+    <option value="">Без сортировки</option>
+    <option value="price_asc" <%= sort === "price_asc" ? "selected" : "" %>>Цена ↑</option>
+    <option value="price_desc" <%= sort === "price_desc" ? "selected" : "" %>>Цена ↓</option>
+    <option value="rating_desc" <%= sort === "rating_desc" ? "selected" : "" %>>Рейтинг ↓</option>
+  </select>
+  <button type="submit">Фильтровать</button>
+</form>
+
+<div class="grid">
+  <% products.forEach(p => { %>
+    <div class="card">
+      <h3><%= p.title %></h3>
+      <p><%= p.price %> ₽ | Рейтинг: <%= p.rating %></p>
+      <form method="post" action="/add-to-cart">
+        <input type="hidden" name="productId" value="<%= p.id %>">
+        <button>В корзину</button>
+      </form>
+      <form method="post" action="/toggle-favorite">
+        <input type="hidden" name="productId" value="<%= p.id %>">
+        <button><%= p.favorite ? "★ В избранном" : "☆ В избранное" %></button>
+      </form>
+      <label>
+        <input type="checkbox" name="compare" value="<%= p.id %>">
+        Сравнить
+      </label>
+    </div>
+  <% }) %>
+</div>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Админ‑панель · Phone Store</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/styles.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Админ‑панель</h1>
+    <a class="link" href="/">← На витрину</a>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <h2>Авторизация</h2>
+      <div class="row">
+        <input id="token" placeholder="x-admin-token (из .env)" />
+        <button id="saveToken">OK</button>
+        <span id="authMsg" class="muted"></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Фильтр по датам</h2>
+      <div class="row wrap">
+        <label>С: <input type="date" id="fromDate" /></label>
+        <label>По: <input type="date" id="toDate" /></label>
+        <button id="apply">Применить</button>
+        <button id="downloadCsv">CSV</button>
+        <button id="downloadXlsx">Excel</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Сводка</h2>
+      <div id="summary"></div>
+    </section>
+
+    <section class="panel">
+      <h2>График продаж по дням</h2>
+      <canvas id="salesChart"></canvas>
+    </section>
+
+    <section class="panel">
+      <h2>По валютам</h2>
+      <canvas id="currencyChart"></canvas>
+    </section>
+  </main>
+
+  <script>
+    let adminToken = localStorage.getItem("adminToken") || "";
+
+    const els = {
+      token: document.getElementById("token"),
+      saveToken: document.getElementById("saveToken"),
+      authMsg: document.getElementById("authMsg"),
+      from: document.getElementById("fromDate"),
+      to: document.getElementById("toDate"),
+      apply: document.getElementById("apply"),
+      csv: document.getElementById("downloadCsv"),
+      xlsx: document.getElementById("downloadXlsx"),
+      summary: document.getElementById("summary"),
+      sales: document.getElementById("salesChart"),
+      currency: document.getElementById("currencyChart")
+    };
+
+    els.token.value = adminToken;
+    els.saveToken.onclick = () => {
+      adminToken = els.token.value.trim();
+      localStorage.setItem("adminToken", adminToken);
+      els.authMsg.textContent = "Токен сохранён";
+      load();
+    };
+
+    els.apply.onclick = () => load();
+    els.csv.onclick = () => downloadCsv();
+    els.xlsx.onclick = async () => {
+      const rows = await fetchOrders();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Orders");
+      XLSX.writeFile(wb, "orders.xlsx");
+    };
+
+    async function fetchStats() {
+      const res = await fetch("/api/admin/stats", {
+        headers: { "x-admin-token": adminToken }
+      });
+      if (!res.ok) throw new Error("Auth failed");
+      return res.json();
+    }
+
+    async function fetchOrders() {
+      const params = new URLSearchParams();
+      if (els.from.value) params.set("from", els.from.value);
+      if (els.to.value) params.set("to", els.to.value);
+      const res = await fetch(`/api/admin/report.csv?${params}`, {
+        headers: { "x-admin-token": adminToken }
+      });
+      if (!res.ok) throw new Error("Auth failed");
+      const text = await res.text();
+      const lines = text.trim().split("\n").slice(1);
+      return lines
+        .filter(Boolean)
+        .map(line => line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/)) // корректный CSV split
+        .map(cols => {
+          const [date, number, name, email, total, currency] = cols.map(s => s.replace(/^"|"$/g, ""));
+          return { date, number, name, email, total: Number(total), currency };
+        });
+    }
+
+    function downloadCsv() {
+      const params = new URLSearchParams();
+      if (els.from.value) params.set("from", els.from.value);
+      if (els.to.value) params.set("to", els.to.value);
+      const a = document.createElement("a");
+      a.href = `/api/admin/report.csv?${params}`;
+      a.download = "report.csv";
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.click();
+    }
+
+    let salesChart, currencyChart;
+
+    async function load() {
+      try {
+        const [stats, orders] = await Promise.all([fetchStats(), fetchOrders()]);
+
+        els.summary.textContent =
+          `Всего заказов: ${stats.totalOrders}. ` +
+          stats.currencyStats.map(s => `${s.currency}: сумма ${s.total}, ср. чек ${s.avg}`).join(" · ");
+
+        // Продажи по дням (из orders с учётом фильтра)
+        const byDay = {};
+        orders.forEach(o => {
+          const d = o.date.slice(0, 10);
+          byDay[d] = (byDay[d] || 0) + o.total;
+        });
+        const labels = Object.keys(byDay).sort();
+        const values = labels.map(d => byDay[d]);
+
+        if (salesChart) salesChart.destroy();
+        salesChart = new Chart(els.sales, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{ label: "Продажи по дням", data: values, borderColor: "#4f8cff", fill: false }]
+          }
+        });
+
+        // По валютам
+        const byCur = {};
+        orders.forEach(o => { byCur[o.currency] = (byCur[o.currency] || 0) + o.total; });
+        const curLabels = Object.keys(byCur);
+        const curValues = curLabels.map(c => byCur[c]);
+
+        if (currencyChart) currencyChart.destroy();
+        currencyChart = new Chart(els.currency, {
+          type: "bar",
+          data: {
+            labels: curLabels,
+            datasets: [{ label: "Сумма по валютам", data: curValues, backgroundColor: ["#25d366", "#ffbd2e", "#4f8cff", "#ff4757"] }]
+          }
+        });
+      } catch (e) {
+        els.summary.textContent = "Ошибка загрузки (проверь x-admin-token)";
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>
